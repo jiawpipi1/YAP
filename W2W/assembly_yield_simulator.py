@@ -118,6 +118,31 @@ def Assembly_Yield_Simulator(
             waf_list            =       waf_list,
         )
         
+        //我們加了這個
+        export_dir = os.path.join(cfg.OUTPUT_DIR, cfg.DESIGN, "void_maps")
+        os.makedirs(export_dir, exist_ok=True)
+
+        for w_idx, waf in enumerate(waf_list):
+            out_path = os.path.join(export_dir, f"wafer_voids_epoch{epoch}_w{w_idx}.csv")
+            with open(out_path, "w") as f:
+                f.write("Void_ID,X_um,Y_um,Radius_um\n")
+                
+                voids = getattr(waf, "voids", [])
+                for v_idx, v in enumerate(voids):
+                    x = y = r = 0.0
+                    
+                    if isinstance(v, (np.ndarray, list, tuple)):
+                        if len(v) >= 3:
+                            x = float(v[0])
+                            y = float(v[1])
+                            r = float(v[2])
+                    
+                    if r > 0:
+                        f.write(f"{v_idx},{x:.4f},{y:.4f},{r:.4f}\n")
+        
+        print(f"[INFO] Exported {len(waf_list)} void maps to {export_dir}")
+
+        //到這邊
         # Calculate the overall yield
         yield_list, epoch_fail_map_dict, epoch_fail_vec_dict = overall_yield_simulator(
             cfg                             =       cfg,
@@ -159,11 +184,13 @@ def Assembly_Yield_Simulator(
             fail_map_dict['mechanical'] += epoch_fail_map_dict['mechanical']
             fail_map_dict['ESD']        += epoch_fail_map_dict['ESD']
             fail_map_dict['overall']    += epoch_fail_map_dict['overall']
-            fail_vec_dict['overlay'][epoch*cfg.SIM_BATCH_SIZE:(epoch+1)*cfg.SIM_BATCH_SIZE * num_dies_per_wafer] = epoch_fail_vec_dict['overlay']
-            fail_vec_dict['particle'][epoch*cfg.SIM_BATCH_SIZE:(epoch+1)*cfg.SIM_BATCH_SIZE * num_dies_per_wafer] = epoch_fail_vec_dict['particle']
-            fail_vec_dict['mechanical'][epoch*cfg.SIM_BATCH_SIZE:(epoch+1)*cfg.SIM_BATCH_SIZE * num_dies_per_wafer] = epoch_fail_vec_dict['mechanical']
-            fail_vec_dict['ESD'][epoch*cfg.SIM_BATCH_SIZE:(epoch+1)*cfg.SIM_BATCH_SIZE * num_dies_per_wafer] = epoch_fail_vec_dict['ESD']
-            fail_vec_dict['overall'][epoch*cfg.SIM_BATCH_SIZE:(epoch+1)*cfg.SIM_BATCH_SIZE * num_dies_per_wafer] = epoch_fail_vec_dict['overall']
+            start = epoch * cfg.SIM_BATCH_SIZE * num_dies_per_wafer
+            end   = (epoch + 1) * cfg.SIM_BATCH_SIZE * num_dies_per_wafer
+            fail_vec_dict['overlay'][start:end] = epoch_fail_vec_dict['overlay']
+            fail_vec_dict['particle'][start:end] = epoch_fail_vec_dict['particle']
+            fail_vec_dict['mechanical'][start:end] = epoch_fail_vec_dict['mechanical']
+            fail_vec_dict['ESD'][start:end] = epoch_fail_vec_dict['ESD']
+            fail_vec_dict['overall'][start:end] = epoch_fail_vec_dict['overall']
 
         print(f"Simulation progress: {(epoch+1)*cfg.SIM_BATCH_SIZE}/{cfg.NUM_WAFERS} wafers simulated. Epoch yield: {np.mean(yield_list):.4f}. Time taken: {time.time() - start_time:.2f} seconds.")
         
